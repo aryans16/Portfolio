@@ -106,7 +106,7 @@ const skillObserver = new IntersectionObserver((entries) => {
 
 // Apply reveal to cards/sections
 document.querySelectorAll(
-  '.about-card, .skill-item, .project-card, .contact-link, .contact-form, .section-title, .section-label'
+  '.about-card, .experience-card, .skill-item, .project-card, .contact-link, .contact-form, .section-title, .section-label'
 ).forEach(el => {
   el.classList.add('reveal');
   revealObserver.observe(el);
