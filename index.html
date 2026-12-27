@@ -36,7 +36,7 @@
       <div class="grid-overlay"></div>
     </div>
     <div class="hero-content">
-      <div class="hero-badge">👋 Available for opportunities</div>
+      <div class="hero-badge"><span class="live-dot"></span> Available for opportunities</div>
       <h1 class="hero-title">
         Hi, I'm <span class="gradient-text">Aryan Sharma</span>
       </h1>
@@ -56,15 +56,15 @@
         <div class="stat"><span class="stat-num" data-target="1">0</span><p>Internships</p></div>
       </div>
     </div>
-    <div class="hero-visual">
-      <div class="avatar-ring">
-        <div class="avatar-inner">
-          <span class="avatar-emoji">🧑‍💻</span>
-        </div>
+    <div class="hero-visual" aria-hidden="true">
+      <div class="orb-stage">
+        <div class="orb-halo"></div>
+        <div class="orb-orbit orbit-one"></div>
+        <div class="orb-orbit orbit-two"></div>
+        <canvas id="sculpture"></canvas>
+        <div class="orb-shadow"></div>
       </div>
-      <div class="floating-card card-1"><span>⚡</span> Fast & Responsive</div>
-      <div class="floating-card card-2"><span>🧩</span>Problem solver</div>
-      <div class="floating-card card-3"><span>🔐</span> Clean Code</div>
+      <div class="visual-caption"><span class="live-dot"></span> Procedural 3D study <span> / 01</span></div>
     </div>
     <a href="#about" class="scroll-arrow" aria-label="Scroll down">
       <div class="arrow-icon"></div>
@@ -285,6 +285,7 @@
   </footer>
 
   <div id="toast" class="toast"></div>
+  <script src="sculpture.js"></script>
   <script src="script.js"></script>
 </body>
 </html>
