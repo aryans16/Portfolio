@@ -771,3 +771,13 @@ body {
   .avatar-ring { width: 200px; height: 200px; }
   .avatar-inner span { font-size: 4rem; }
 }
+
+/* Portfolio content */
+.skill-item { align-items: flex-start; }
+.skill-info h3 { font-size: 1.05rem; margin-bottom: 6px; }
+.skill-info p { color: var(--muted); font-size: 0.9rem; line-height: 1.6; }
+.project-details { color: var(--muted); font-size: 0.9rem; line-height: 1.6; padding-left: 20px; }
+.project-details li + li { margin-top: 8px; }
+@media (min-width: 769px) and (max-width: 1000px) {
+  .nav-links { gap: 16px; }
+}

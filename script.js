@@ -32,14 +32,17 @@ hamburger.addEventListener('click', () => {
 
 // Close menu on link click
 navMenu.querySelectorAll('a').forEach(a => {
-  a.addEventListener('click', () => navMenu.classList.remove('open'));
+  a.addEventListener('click', () => {
+    navMenu.classList.remove('open');
+    hamburger.classList.remove('open');
+  });
 });
 
 // ── Typed text effect ──
 const phrases = [
-  'Web Developer 🌐',
-  'Problem Solver 🧩',
-  'Tech Enthusiast 🚀'
+  'Software Developer 🌐',
+  'AI & ML Student 🧠',
+  'Frontend Developer 🚀'
 ];
 let pi = 0, ci = 0, deleting = false;
 const typedEl = document.getElementById('typed');
