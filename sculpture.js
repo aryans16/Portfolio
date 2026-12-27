@@ -4,118 +4,126 @@
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const stage = canvas.parentElement;
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const N = 150, M = 22, tau = Math.PI * 2;
-  const add = (a,b) => a.map((v,i) => v+b[i]);
-  const sub = (a,b) => a.map((v,i) => v-b[i]);
-  const mul = (a,k) => a.map(v => v*k);
-  const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
-  const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-  const unit = a => mul(a,1/(Math.hypot(...a)||1));
-  const center = t => {
-    const r = 1.32 + .49*Math.cos(3*t);
-    return [r*Math.cos(2*t), r*Math.sin(2*t), .49*Math.sin(3*t)];
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let w = 1, h = 1, dpr = 1, time = 0, frame = 0, visible = true;
+  let mouseX = 0, mouseY = 0, lookX = 0, lookY = 0, previous = 0;
+  const path = (shape, fill, stroke, line = 1) => {
+    const p = new Path2D(shape);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(p); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = line; ctx.stroke(p); }
   };
-  const vertices = [], normals = [];
-  for (let i=0;i<N;i++) {
-    const t = tau*i/N, c = center(t);
-    const tangent = unit(sub(center(t+.001),center(t-.001)));
-    const u = unit(cross(tangent,[0,0,1])), v = unit(cross(tangent,u));
-    for (let j=0;j<M;j++) {
-      const a = tau*j/M;
-      const n = add(mul(u,Math.cos(a)),mul(v,Math.sin(a)));
-      const radius = .31 + .012*Math.cos(a*6 + t*12);
-      vertices.push(add(c,mul(n,radius)));
-      normals.push(n);
-    }
+  function gradient(x,y,X,Y,stops) {
+    const g = ctx.createLinearGradient(x,y,X,Y);
+    stops.forEach(([n,c]) => g.addColorStop(n,c));
+    return g;
   }
-  const faces = [];
-  for (let i=0;i<N;i++) for (let j=0;j<M;j++) {
-    const at = (x,y) => (x%N)*M+(y%M);
-    faces.push([at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)]);
+  function radial(x,y,r,stops) {
+    const g = ctx.createRadialGradient(x-r*.24,y-r*.25,r*.03,x,y,r);
+    stops.forEach(([n,c]) => g.addColorStop(n,c));
+    return g;
   }
-  let width = 1, height = 1, targetX = 0, targetY = 0, px = 0, py = 0;
-  let frame = 0, last = 0, visible = true, elapsed = 0;
-  function resize() {
-    const rect = stage.getBoundingClientRect();
-    width = rect.width; height = rect.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width*dpr); canvas.height = Math.round(height*dpr);
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    draw();
+  function oval(x,y,rx,ry,fill,angle=0) {
+    ctx.beginPath(); ctx.ellipse(x,y,rx,ry,angle,0,Math.PI*2);
+    ctx.fillStyle=fill; ctx.fill();
   }
-  function rotate(p, ax, ay, az) {
-    let [x,y,z] = p;
-    let c = Math.cos(ax), s = Math.sin(ax);
-    [y,z] = [y*c-z*s,y*s+z*c];
-    c = Math.cos(ay); s = Math.sin(ay);
-    [x,z] = [x*c+z*s,-x*s+z*c];
-    c = Math.cos(az); s = Math.sin(az);
-    return [x*c-y*s,x*s+y*c,z];
-  }
-  const key = unit([-1,1.2,1.8]), rim = unit([1,.1,.5]), warm = unit([-.6,-1,.5]);
-  const half = unit(add(key,[0,0,1]));
   function draw() {
-    if (!width || !height) return;
-    ctx.clearRect(0,0,width,height);
-    const ax = .45 + Math.sin(elapsed*.25)*.2 + py*.35;
-    const ay = elapsed*.19 + px*.42;
-    const az = -.32 + Math.sin(elapsed*.2)*.1;
-    const scale = Math.min(width,height)*.205;
-    const points = vertices.map(p => rotate(p,ax,ay,az));
-    const ns = normals.map(n => rotate(n,ax,ay,az));
-    const screen = points.map(([x,y,z]) => {
-      const perspective = 5.7/(5.7-z);
-      return [width/2+x*scale*perspective,height/2-y*scale*perspective,z];
-    });
-    const ordered = faces.map(ids => ({ids, z: ids.reduce((a,i)=>a+points[i][2],0)/4})).sort((a,b)=>a.z-b.z);
-    for (const {ids} of ordered) {
-      const n = unit(ids.reduce((a,i)=>add(a,ns[i]),[0,0,0]));
-      if (n[2] < -.12) continue;
-      const diffuse = Math.max(0,dot(n,key));
-      const edge = Math.pow(1-Math.max(0,n[2]),2);
-      const spec = Math.pow(Math.max(0,dot(n,half)),36);
-      const copper = Math.pow(Math.max(0,dot(n,warm)),2);
-      const teal = Math.max(0,dot(n,rim));
-      const rgb = [
-        18+diffuse*72+spec*165+copper*125+edge*26,
-        35+diffuse*130+spec*130+copper*55+teal*52+edge*38,
-        43+diffuse*132+spec*115+copper*22+teal*47+edge*38
-      ].map(v=>Math.round(Math.min(255,v)));
-      ctx.fillStyle = 'rgb('+rgb.join(',')+')';
-      ctx.strokeStyle = ctx.fillStyle;
-      ctx.lineWidth = .65;
-      ctx.beginPath();
-      ids.forEach((id,i) => i ? ctx.lineTo(screen[id][0],screen[id][1]) : ctx.moveTo(screen[id][0],screen[id][1]));
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const scale = Math.min(w,h)/520;
+    ctx.translate((w-520*scale)/2,(h-520*scale)/2);
+    ctx.scale(scale,scale);
+    const glow = ctx.createRadialGradient(260,260,40,260,260,245);
+    glow.addColorStop(0,'#55d8c427'); glow.addColorStop(.7,'#55d8c410'); glow.addColorStop(1,'#55d8c400');
+    oval(260,260,245,245,glow);
+    ctx.save();
+    ctx.translate(260,480);
+    ctx.scale(1,.16);
+    oval(0,0,165,65,radial(0,0,165,[[0,'#0009'],[.65,'#0004'],[1,'#0000']]));
+    ctx.restore();
+    ctx.save();
+    ctx.translate(260+lookX*4,465+Math.sin(time*1.5)*3+lookY*2);
+    ctx.scale(1,1);
+    ctx.translate(-260,-465);
+    // Shoulders and sweatshirt
+    const cloth = gradient(85,315,430,465,[[0,'#365364'],[.22,'#243c4d'],[.53,'#152b3b'],[.78,'#102332'],[1,'#244456']]);
+    path('M105 463 C107 406 119 365 156 341 L210 314 Q260 299 310 314 L364 341 C401 365 413 406 415 463 Q260 481 105 463Z',cloth,'#537182',1.2);
+    path('M106 461 Q112 380 156 348 Q146 395 159 464Z',gradient(104,360,164,420,[[0,'#476879'],[.55,'#294656'],[1,'#182e3d']]));
+    path('M415 461 Q406 381 364 348 Q376 401 361 465Z',gradient(360,350,415,450,[[0,'#122636'],[.6,'#294657'],[1,'#1a303e']]));
+    path('M156 357 Q143 401 158 459 M364 357 Q376 402 361 459',null,'#0d202e',2);
+    path('M116 429 Q125 382 150 365 M374 365 Q396 386 402 422',null,'#6d8b984f',2);
+    // Hood behind neck
+    path('M191 324 Q179 298 207 290 Q260 276 313 290 Q341 300 329 324 L304 354 L216 354Z',gradient(190,288,328,348,[[0,'#4a6776'],[.4,'#1d3443'],[1,'#0b1b28']]),'#405d6c',1.4);
+    // Neck
+    path('M232 267 L230 306 Q224 317 214 322 Q258 354 306 322 Q291 314 290 304 L288 266Z',gradient(220,275,299,325,[[0,'#995b3e'],[.4,'#c38259'],[.75,'#aa6548'],[1,'#75432f']]));
+    path('M232 277 Q257 299 289 277 L289 292 Q261 313 231 296Z','#75432f80');
+    // Collar folds
+    path('M206 302 Q224 323 260 337 Q240 345 226 363 Q197 342 187 320 Q188 307 206 302Z',gradient(188,300,250,359,[[0,'#496776'],[.5,'#263f50'],[1,'#172c3c']]),'#405967',1);
+    path('M314 302 Q296 323 260 337 Q280 345 294 363 Q323 342 333 320 Q332 307 314 302Z',gradient(270,305,330,360,[[0,'#243d4e'],[.6,'#385466'],[1,'#142938']]),'#405967',1);
+    path('M219 337 Q228 360 226 386 M301 337 Q292 360 294 386',null,'#0b1c29',4);
+    path('M219 337 Q228 360 226 386 M301 337 Q292 360 294 386',null,'#7894a0',1.5);
+    oval(226,387,2.5,5,'#91adb6'); oval(294,387,2.5,5,'#91adb6');
+    // Small embroidered code emblem
+    path('m329 398-6 5 6 5m12-10 6 5-6 5m-5-12-3 14',null,'#79ddcd',1.8);
+    path('M193 448 Q260 441 327 448',null,'#456173',1.2);
+    // Head follows pointer gently
+    ctx.save();
+    ctx.translate(260+lookX*8,292+lookY*3);
+    ctx.rotate(lookX*.035+Math.sin(time*.7)*.012);
+    ctx.translate(-260,-292);
+    oval(195,211,13,23,radial(195,211,27,[[0,'#d8976b'],[.6,'#b36d4b'],[1,'#79452f']]),-.15);
+    oval(325,211,13,23,radial(325,211,27,[[0,'#d8976b'],[.6,'#b36d4b'],[1,'#79452f']]),.15);
+    path('M194 203 Q204 205 199 220 M326 203 Q316 205 321 220',null,'#874b35',2);
+    const skin = radial(256,202,100,[[0,'#f0b889'],[.38,'#dfa174'],[.72,'#c38259'],[1,'#8c5038']]);
+    path('M197 182 Q196 128 260 124 Q324 128 323 182 L319 232 Q315 262 289 282 Q275 294 260 295 Q245 294 231 282 Q205 262 201 232Z',skin,'#9c6042',1);
+    oval(218,233,14,7,'#c9785b43'); oval(302,233,14,7,'#c9785b43');
+    // Brows
+    path('M210 190 Q225 179 243 188 M277 188 Q295 179 310 190',null,'#392b28',5);
+    const blink = Math.pow(Math.max(0,Math.cos(time*1.65)),160);
+    const eyeHeight = Math.max(1,6*(1-blink));
+    for (const x of [229,291]) {
+      oval(x,207,13,eyeHeight,'#f3e4d5');
+      if (eyeHeight>2) {
+        oval(x+lookX*2,207+lookY,5,Math.min(5,eyeHeight),'#403129');
+        oval(x+lookX*2,207+lookY,2.7,Math.min(3.8,eyeHeight),'#151b20');
+        oval(x-1.8,205,1.3,1.3,'#fff4df');
+      }
     }
+    path('M258 207 Q254 222 250 230 Q258 236 268 230',null,'#a76145',2);
+    path('M245 251 Q259 257 275 250',null,'#804739',2.2);
+    path('M251 258 Q261 261 269 257',null,'#e6a17a',1.4);
+    // Sculpted hair silhouette and layered highlights
+    const hair = gradient(195,125,320,205,[[0,'#40505b'],[.22,'#26333b'],[.55,'#18232c'],[1,'#0c1922']]);
+    path('M196 207 Q184 180 191 157 Q183 139 204 128 Q204 110 226 108 Q242 91 262 101 Q282 92 299 106 Q323 109 329 133 Q344 151 331 181 L322 207 L316 181 Q305 171 298 154 Q277 172 249 168 Q220 167 204 184 L202 208Z',hair,'#34434a',1.5);
+    path('M198 156 Q207 124 242 119 Q270 114 290 107 Q271 130 242 137 Q216 141 198 166Z',gradient(200,117,268,158,[[0,'#52616a'],[.45,'#33434e'],[1,'#1b2933']]));
+    path('M205 174 Q223 147 258 145 Q286 142 304 121 Q294 149 259 157 Q225 157 205 180Z',gradient(210,136,296,159,[[0,'#394b56'],[.5,'#283742'],[1,'#172630']]));
+    path('M203 148 Q220 123 250 122 M210 157 Q229 135 259 132 M224 160 Q247 150 267 148 M267 139 Q291 130 302 115 M303 134 Q320 149 323 169',null,'#71818a80',1.7);
+    ctx.restore();
+    ctx.restore();
   }
-  function tick(time) {
-    frame = 0;
-    if (!visible || reduced.matches || document.hidden) { last = 0; return; }
-    if (!last || time-last >= 32) {
-      const dt = last ? Math.min((time-last)/1000,.08) : 0;
-      elapsed += dt; last = time;
-      px += (targetX-px)*.09; py += (targetY-py)*.09;
-      draw();
-    }
-    frame = requestAnimationFrame(tick);
+  function resize() {
+    const r=stage.getBoundingClientRect();
+    w=r.width; h=r.height; dpr=Math.min(devicePixelRatio||1,2);
+    canvas.width=Math.round(w*dpr); canvas.height=Math.round(h*dpr); draw();
+  }
+  function tick(now) {
+    frame=0;
+    if (!visible || document.hidden || reduced.matches) { previous=0; return; }
+    const dt=previous ? Math.min((now-previous)/1000,.05) : 0;
+    previous=now; time+=dt;
+    lookX+=(mouseX-lookX)*.06; lookY+=(mouseY-lookY)*.06;
+    draw(); frame=requestAnimationFrame(tick);
   }
   function resume() {
-    if (!frame && visible && !reduced.matches && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!frame && visible && !document.hidden && !reduced.matches) frame=requestAnimationFrame(tick);
     else if (reduced.matches) draw();
   }
-  stage.addEventListener('pointermove', e => {
-    const r = stage.getBoundingClientRect();
-    targetX = (e.clientX-r.left)/r.width*2-1;
-    targetY = (e.clientY-r.top)/r.height*2-1;
+  stage.addEventListener('pointermove',e=>{
+    const r=stage.getBoundingClientRect();
+    mouseX=(e.clientX-r.left)/r.width*2-1; mouseY=(e.clientY-r.top)/r.height*2-1;
   });
-  stage.addEventListener('pointerleave', () => { targetX = 0; targetY = 0; });
+  stage.addEventListener('pointerleave',()=>{ mouseX=0; mouseY=0; });
   new ResizeObserver(resize).observe(stage);
-  new IntersectionObserver(entries => {
-    visible = entries[0].isIntersecting;
-    resume();
-  }).observe(stage);
+  new IntersectionObserver(es=>{ visible=es[0].isIntersecting; resume(); }).observe(stage);
   document.addEventListener('visibilitychange',resume);
   reduced.addEventListener('change',resume);
   resize(); resume();
